@@ -10,6 +10,7 @@ pipeline {
     // Jenkins injects NEXUS_CREDS_USR and NEXUS_CREDS_PSW and masks them in logs
     NEXUS_CREDS = credentials('nexus-ci-publisher')
     NEXUS = 'http://nexus:8081'
+    PIP_TRUSTED_HOST = 'nexus'
   }
 
   stages {
