@@ -1,0 +1,34 @@
+// Scripted pipeline on purpose: the legacy style GitHub Actions Importer can't convert
+node {
+  timestamps {
+    def pythons = ['python3']   // loop over toolchains, typical of old matrix-style jobs
+    def failures = []
+    try {
+      stage('Checkout') {
+        checkout scm
+      }
+      stage('Report') {
+        withCredentials([usernamePassword(credentialsId: 'nexus-ci-publisher',
+                                          usernameVariable: 'NX_USR', passwordVariable: 'NX_PSW')]) {
+          for (py in pythons) {
+            sh """
+              ${py} -m venv .venv-${py}
+              PIP_TRUSTED_HOST=nexus PIP_INDEX_URL="http://\$NX_USR:\$NX_PSW@nexus:8081/repository/pypi-group/simple/" \\
+                .venv-${py}/bin/pip install -q -e '.[test]'
+              .venv-${py}/bin/pytest -q --junitxml=report-${py}.xml
+              .venv-${py}/bin/python -m normalizer data/sample_instructions.csv > report-${py}.json || true
+            """
+          }
+        }
+        junit testResults: 'report-*.xml'
+        archiveArtifacts artifacts: 'report-*.json', fingerprint: true
+      }
+    } catch (err) {
+      failures << err.toString()
+      currentBuild.result = 'FAILURE'
+      throw err
+    } finally {
+      echo "Nightly report finished with ${failures.size()} failure(s)"
+    }
+  }
+}
